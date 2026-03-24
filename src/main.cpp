@@ -27,5 +27,5 @@ int main(int argc, const char* argv[])
 	auto storage{create_table("rainfall.sqlite")};
 	read_data(storage, data_file, header.years, header.boxes, header.missing_sentinel);
 	std::cout<<header<<"\n";
-	std::println("success!");
+	std::println("\nsuccess!");
 }

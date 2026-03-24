@@ -35,6 +35,14 @@ class Header
 {
 	public:
 
+	std::string source{""}, format{""}, dataset{""};
+	Range<double> longitude{}, latitude{};
+	Point grid_position{};
+	int boxes{0};
+	Range<int> years{};
+	double multiplier{0.0};
+	int missing_sentinel{0};
+
 	Header(std::ifstream& data_file)
 	{
 		std::getline(data_file,source);
@@ -72,14 +80,6 @@ class Header
 			<<"multiplier: "<<header.multiplier<<"\n"
 			<<"missing value: "<<header.missing_sentinel;
 	}
-
-	std::string source{""}, format{""}, dataset{""};
-	Range<double> longitude{}, latitude{};
-	Point grid_position{};
-	int boxes{0};
-	Range<int> years{};
-	double multiplier{0.0};
-	int missing_sentinel{0};
 };
 
 struct Record
@@ -117,23 +117,35 @@ inline void read_data(auto& storage, std::ifstream& data_file, const Range<int>&
 		data_file>>y>>std::ws;
 		for(int current_year{date.low}; current_year<=date.high && data_file.peek()!=EOF; ++current_year)
 		{
-			for(int month{1}; month<13 && data_file.peek()!=EOF; ++month)
+			std::string line{};
+			std::getline(data_file,line);
+			std::istringstream iss{line};
+			int value;
+			int month{1};
+			std::vector<Record> records_to_commit;
+			for(; iss>>value; ++month)
 			{
 				Date current_date{1,month,current_year};
-				int value;
-				data_file>>value>>std::ws;
 				Record new_record{.x=x, .y=y, .date=current_date, .value=(value==missing_sentinel)? std::nullopt : std::optional{value}};
-				storage.insert(new_record);
+				records_to_commit.push_back(new_record);
+			}
+			if(month!=13)
+				std::println("invalid/incomplete line skipped: {}",line);
+			else
+			{
+				for(const auto& record : records_to_commit)
+					storage.insert(record);
 			}
 		}
 	}
+
 	storage.commit();
 }
 
 inline auto create_table(const std::string& database_name)
 {
 	using namespace sqlite_orm;
-	auto db = sqlite_orm::make_storage(database_name,
+	auto db = make_storage(database_name,
 		make_table("data",
 			make_column("Xref", &Record::x),
 			make_column("Yref", &Record::y),
@@ -144,4 +156,5 @@ inline auto create_table(const std::string& database_name)
 	db.sync_schema();
 	return db;
 }
+
 #endif // parser_h_INCLUDED
